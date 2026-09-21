@@ -1,4 +1,4 @@
-const APP_VERSION = '1.10';
+const APP_VERSION = '1.11';
 
 // Auto version check & Cache Busting
 (function checkAppVersion() {
@@ -14,7 +14,7 @@ const APP_VERSION = '1.10';
 })();
 
 // ============================================
-// Controlador da interface do Gerador de UPDATE SQL - v1.10
+// Controlador da interface do Gerador de UPDATE SQL - v1.11
 // ============================================
 
 let excelData = [];
@@ -1550,6 +1550,36 @@ function gerarUpdateCardapClassTributaria(cst, codigo) {
   document.getElementById('copyClassTribSqlBtn').hidden = false;
 }
 
+function gerarUpdateCardapPorAliquotas(cst, codigo) {
+  const classificacao = obterClassificacaoOficial(cst, codigo);
+  if (!classificacao) return;
+
+  const cstOficial = classificacao.CST;
+  const codigoOficial = classificacao.cClassTrib;
+  const reducoes = obterReducaoOficial(classificacao);
+  const aliquotasMapeadas = getAliquotasPorCombinacao(cstOficial, codigoOficial);
+  const semAliquota = classificacaoSemAliquota(classificacao);
+  const aliquotasBase = aliquotasMapeadas || (semAliquota
+    ? { ALIQ_IBS_UF: '0', ALIQ_CBS: '0' }
+    : ALIQUOTAS_TRANSICAO_2026);
+
+  const sql = `UPDATE CARDAP\nSET\n` +
+    `  CODCST_IBSCBS = ${formatValue(cstOficial)},\n` +
+    `  CODCST_CLASSTRIB = ${formatValue(codigoOficial)}\n` +
+    `WHERE\n` +
+    `  ALIQ_IBS_UF = ${formatValue(aliquotasBase.ALIQ_IBS_UF)} AND\n` +
+    `  ALIQ_CBS = ${formatValue(aliquotasBase.ALIQ_CBS)} AND\n` +
+    `  REDUCAO_ALIQ_CBS = ${formatValue(reducoes.REDUCAO_ALIQ_CBS)} AND\n` +
+    `  DESATIVADO = 'N' AND\n` +
+    `  DELETADO = 'N' AND\n` +
+    `  CODEMP = '1';`;
+
+  const output = document.getElementById('classTribSqlOutput');
+  output.textContent = sql;
+  output.hidden = false;
+  document.getElementById('copyClassTribSqlBtn').hidden = false;
+}
+
 function gerarUpdateMovNotaItem(cst, codigo) {
   const classificacao = obterClassificacaoOficial(cst, codigo);
   if (!classificacao) return;
@@ -1658,6 +1688,7 @@ function abrirSimuladorTributario(cst, codigo) {
         <div class="class-trib-sql-actions class-trib-sql-actions-top">
           <button type="button" class="btn-primary" id="generateMovNotaItemSqlBtn" data-cst="${escapeHtml(cst)}" data-class-trib="${escapeHtml(codigo)}">⚡ Recalcula Mov_Nota_Item</button>
           <button type="button" class="btn-primary" id="generateClassTribSqlBtn" data-cst="${escapeHtml(cst)}" data-class-trib="${escapeHtml(codigo)}">⚡ Gerar UPDATE CARDAP</button>
+          <button type="button" class="btn-primary" id="generateClassTribByRatesSqlBtn" data-cst="${escapeHtml(cst)}" data-class-trib="${escapeHtml(codigo)}">⚡ Gerar UPDATE CARDAP por alíquotas</button>
           <button type="button" class="btn-secondary" id="copyClassTribSqlBtn" hidden>📋 Copiar SQL</button>
         </div>
         <label class="tax-base-field">Valor da base de cálculo
@@ -1763,6 +1794,10 @@ document.getElementById('classTribCalculator').addEventListener('click', event =
   const generateButton = event.target.closest('#generateClassTribSqlBtn');
   if (generateButton) {
     gerarUpdateCardapClassTributaria(generateButton.dataset.cst, generateButton.dataset.classTrib);
+  }
+  const generateByRatesButton = event.target.closest('#generateClassTribByRatesSqlBtn');
+  if (generateByRatesButton) {
+    gerarUpdateCardapPorAliquotas(generateByRatesButton.dataset.cst, generateByRatesButton.dataset.classTrib);
   }
   const movNotaItemButton = event.target.closest('#generateMovNotaItemSqlBtn');
   if (movNotaItemButton) {
@@ -1921,4 +1956,4 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-console.log('✅ v1.10 - Interface inicializada com serviços fiscais e de SQL separados');
+console.log('✅ v1.11 - Interface inicializada com serviços fiscais e de SQL separados');
