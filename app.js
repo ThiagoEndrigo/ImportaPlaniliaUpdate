@@ -1,4 +1,4 @@
-const APP_VERSION = '1.12';
+const APP_VERSION = '1.13';
 
 // Auto version check & Cache Busting
 (function checkAppVersion() {
@@ -14,7 +14,7 @@ const APP_VERSION = '1.12';
 })();
 
 // ============================================
-// Controlador da interface do Gerador de UPDATE SQL - v1.12
+// Controlador da interface do Gerador de UPDATE SQL - v1.13
 // ============================================
 
 let excelData = [];
@@ -1625,10 +1625,11 @@ function gerarUpdateMovNotaItem(cst, codigo) {
   document.getElementById('copyClassTribSqlBtn').hidden = false;
 }
 
-function solicitarSenhaRecalculaMovNotaItem() {
+function solicitarSenhaRecalculaMovNotaItem(descricao = 'Informe a senha para gerar o UPDATE de MOV_NOTA_ITEM.') {
   const overlay = document.getElementById('movNotaPasswordOverlay');
   const input = document.getElementById('movNotaPasswordInput');
   const mensagem = document.getElementById('movNotaPasswordMessage');
+  document.getElementById('movNotaPasswordDescription').textContent = descricao;
   input.value = '';
   mensagem.textContent = '';
   overlay.classList.add('active');
@@ -1798,7 +1799,9 @@ document.getElementById('classTribCalculator').addEventListener('click', event =
   }
   const generateByRatesButton = event.target.closest('#generateClassTribByRatesSqlBtn');
   if (generateByRatesButton) {
-    gerarUpdateCardapPorAliquotas(generateByRatesButton.dataset.cst, generateByRatesButton.dataset.classTrib);
+    solicitarSenhaRecalculaMovNotaItem('Informe a senha para gerar o UPDATE CARDAP por alíquotas.').then(autorizada => {
+      if (autorizada) gerarUpdateCardapPorAliquotas(generateByRatesButton.dataset.cst, generateByRatesButton.dataset.classTrib);
+    });
   }
   const movNotaItemButton = event.target.closest('#generateMovNotaItemSqlBtn');
   if (movNotaItemButton) {
@@ -1957,4 +1960,4 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-console.log('✅ v1.12 - Interface inicializada com serviços fiscais e de SQL separados');
+console.log('✅ v1.13 - Interface inicializada com serviços fiscais e de SQL separados');
