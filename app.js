@@ -1,4 +1,4 @@
-const APP_VERSION = '1.11';
+const APP_VERSION = '1.12';
 
 // Auto version check & Cache Busting
 (function checkAppVersion() {
@@ -14,7 +14,7 @@ const APP_VERSION = '1.11';
 })();
 
 // ============================================
-// Controlador da interface do Gerador de UPDATE SQL - v1.11
+// Controlador da interface do Gerador de UPDATE SQL - v1.12
 // ============================================
 
 let excelData = [];
@@ -1567,6 +1567,7 @@ function gerarUpdateCardapPorAliquotas(cst, codigo) {
     `  CODCST_IBSCBS = ${formatValue(cstOficial)},\n` +
     `  CODCST_CLASSTRIB = ${formatValue(codigoOficial)}\n` +
     `WHERE\n` +
+    `  COALESCE(NULLIF(CODCST_IBSCBS, ''), '') <> ${formatValue(cstOficial)} AND\n` +
     `  ALIQ_IBS_UF = ${formatValue(aliquotasBase.ALIQ_IBS_UF)} AND\n` +
     `  ALIQ_CBS = ${formatValue(aliquotasBase.ALIQ_CBS)} AND\n` +
     `  REDUCAO_ALIQ_CBS = ${formatValue(reducoes.REDUCAO_ALIQ_CBS)} AND\n` +
@@ -1956,4 +1957,4 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-console.log('✅ v1.11 - Interface inicializada com serviços fiscais e de SQL separados');
+console.log('✅ v1.12 - Interface inicializada com serviços fiscais e de SQL separados');
