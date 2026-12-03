@@ -1,4 +1,4 @@
-const APP_VERSION = '1.14';
+const APP_VERSION = '1.15';
 
 // Auto version check & Cache Busting
 (function checkAppVersion() {
@@ -14,7 +14,7 @@ const APP_VERSION = '1.14';
 })();
 
 // ============================================
-// Controlador da interface do Gerador de UPDATE SQL - v1.14
+// Controlador da interface do Gerador de UPDATE SQL - v1.15
 // ============================================
 
 let excelData = [];
@@ -2008,4 +2008,4 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-console.log('✅ v1.14 - Interface inicializada com serviços fiscais e de SQL separados');
+console.log('✅ v1.15 - Interface inicializada com serviços fiscais e de SQL separados');
