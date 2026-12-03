@@ -1,4 +1,4 @@
-const APP_VERSION = '1.13';
+const APP_VERSION = '1.14';
 
 // Auto version check & Cache Busting
 (function checkAppVersion() {
@@ -14,7 +14,7 @@ const APP_VERSION = '1.13';
 })();
 
 // ============================================
-// Controlador da interface do Gerador de UPDATE SQL - v1.13
+// Controlador da interface do Gerador de UPDATE SQL - v1.14
 // ============================================
 
 let excelData = [];
@@ -43,12 +43,15 @@ let planilhaStats = {
 // ============================================
 // MAPEAMENTO DE ALÍQUOTAS
 // ============================================
-// Regra de transição de 2026 da LC 214/2025, arts. 343 e 346.
-// A alíquota municipal do IBS só passa a ser destacada em 2027.
+// Regras de transição da LC 214/2025: 2026 (arts. 343 e 346) e 2027–2028 (art. 344).
 const ALIQUOTAS_TRANSICAO_2026 = Object.freeze({
   ALIQ_CBS: '0.9',
   ALIQ_IBS_UF: '0.1',
   ALIQ_IBS_MUN: '0'
+});
+const ALIQUOTAS_TRANSICAO_2027_2028 = Object.freeze({
+  ALIQ_IBS_UF: '0.05',
+  ALIQ_IBS_MUN: '0.05'
 });
 
 const ALIQUOTAS_MAP = {
@@ -117,7 +120,7 @@ let classTribInfo = null;
 // A consulta é direcionada aos regimes efetivamente usados neste cadastro.
 // O catálogo completo permanece carregado para a validação das planilhas.
 const CSTS_DISPONIVEIS_NA_CONSULTA = new Set([
-  '000', '200', '410', '510', '515', '550', '620', '800', '810', '811', '830'
+  '000', '200', '400', '410', '510', '515', '550', '620', '800', '810', '811', '830'
 ]);
 
 function atualizarStatusClassTrib(mensagem, carregada = false) {
@@ -153,7 +156,11 @@ function classificacaoSemAliquota(classificacao) {
   if (!classificacao) return false;
   // Indicador oficial da tabela cClassTrib/SEFAZ. A decisão é por combinação
   // CST + ClassTrib, e não por todo um CST.
-  return String(classificacao.TipoAliquota || '').includes('Sem Alíquota');
+  const tipo = String(classificacao.TipoAliquota || '')
+    .toLocaleLowerCase('pt-BR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return tipo.includes('sem aliquota');
 }
 
 const CAMPOS_ALIQUOTA = [
@@ -1516,6 +1523,44 @@ function atualizarSimuladorTributario() {
   });
 }
 
+function usarRegraTransicao2027_2028() {
+  return document.getElementById('taxPeriod2027Toggle')?.checked === true;
+}
+
+function obterAliquotasParaPeriodo(classificacao, aliquotasMapeadas) {
+  const semAliquota = classificacaoSemAliquota(classificacao);
+  const aliquotasBase = aliquotasMapeadas || (semAliquota
+    ? { ALIQ_IBS_UF: '0', ALIQ_IBS_MUN: '0', ALIQ_CBS: '0' }
+    : ALIQUOTAS_TRANSICAO_2026);
+
+  if (!usarRegraTransicao2027_2028()) return aliquotasBase;
+  if (semAliquota) return { ...aliquotasBase, ALIQ_IBS_UF: '0', ALIQ_IBS_MUN: '0' };
+  return { ...aliquotasBase, ...ALIQUOTAS_TRANSICAO_2027_2028 };
+}
+
+function atualizarPeriodoSimuladorTributario(checkbox) {
+  const classificacao = obterClassificacaoOficial(checkbox.dataset.cst, checkbox.dataset.classTrib);
+  if (!classificacao) return;
+  const aliquotas = obterAliquotasParaPeriodo(
+    classificacao,
+    getAliquotasPorCombinacao(classificacao.CST, classificacao.cClassTrib)
+  );
+  ['uf', 'mun', 'cbs'].forEach(tipo => {
+    const campo = document.querySelector('#classTribCalculator [data-tax="aliquota-' + tipo + '"]');
+    const chave = { uf: 'ALIQ_IBS_UF', mun: 'ALIQ_IBS_MUN', cbs: 'ALIQ_CBS' }[tipo];
+    if (campo) campo.value = aliquotas[chave] ?? '0';
+  });
+  const status = document.getElementById('taxPeriodStatus');
+  const semAliquota = classificacaoSemAliquota(classificacao);
+  status.dataset.period = checkbox.checked ? '2027' : '2026';
+  status.textContent = semAliquota
+    ? 'Classificação SEFAZ sem alíquota: os valores tributários permanecem em 0%.'
+    : checkbox.checked
+      ? 'Período ativo: 2027–2028 · IBS UF 0,05% e IBS Município 0,05% (antes da redução SEFAZ).'
+      : 'Período ativo: 2026 · IBS UF 0,1% e IBS Município 0% (antes da redução SEFAZ).';
+  atualizarSimuladorTributario();
+}
+
 function gerarUpdateCardapClassTributaria(cst, codigo) {
   const classificacao = obterClassificacaoOficial(cst, codigo);
   if (!classificacao) return;
@@ -1524,9 +1569,7 @@ function gerarUpdateCardapClassTributaria(cst, codigo) {
   const reducoes = obterReducaoOficial(classificacao);
   const aliquotasMapeadas = getAliquotasPorCombinacao(cstOficial, codigoOficial);
   const semAliquota = classificacaoSemAliquota(classificacao);
-  const aliquotasBase = aliquotasMapeadas || (semAliquota
-    ? { ALIQ_IBS_UF: '0', ALIQ_IBS_MUN: '0', ALIQ_CBS: '0' }
-    : ALIQUOTAS_TRANSICAO_2026);
+  const aliquotasBase = obterAliquotasParaPeriodo(classificacao, aliquotasMapeadas);
   const efetiva = (aliquota, reducao) => {
     const resultado = lerNumeroTributario(aliquota) * Math.max(0, 1 - lerNumeroTributario(reducao) / 100);
     return resultado.toFixed(3).replace(/\.?0+$/, '');
@@ -1559,9 +1602,7 @@ function gerarUpdateCardapPorAliquotas(cst, codigo) {
   const reducoes = obterReducaoOficial(classificacao);
   const aliquotasMapeadas = getAliquotasPorCombinacao(cstOficial, codigoOficial);
   const semAliquota = classificacaoSemAliquota(classificacao);
-  const aliquotasBase = aliquotasMapeadas || (semAliquota
-    ? { ALIQ_IBS_UF: '0', ALIQ_CBS: '0' }
-    : ALIQUOTAS_TRANSICAO_2026);
+  const aliquotasBase = obterAliquotasParaPeriodo(classificacao, aliquotasMapeadas);
 
   const sql = `UPDATE CARDAP\nSET\n` +
     `  CODCST_IBSCBS = ${formatValue(cstOficial)},\n` +
@@ -1569,6 +1610,7 @@ function gerarUpdateCardapPorAliquotas(cst, codigo) {
     `WHERE\n` +
     `  COALESCE(NULLIF(CODCST_IBSCBS, ''), '') <> ${formatValue(cstOficial)} AND\n` +
     `  ALIQ_IBS_UF = ${formatValue(aliquotasBase.ALIQ_IBS_UF)} AND\n` +
+    `  ALIQ_IBS_MUN = ${formatValue(aliquotasBase.ALIQ_IBS_MUN)} AND\n` +
     `  ALIQ_CBS = ${formatValue(aliquotasBase.ALIQ_CBS)} AND\n` +
     `  REDUCAO_ALIQ_CBS = ${formatValue(reducoes.REDUCAO_ALIQ_CBS)} AND\n` +
     `  DESATIVADO = 'N' AND\n` +
@@ -1588,18 +1630,16 @@ function gerarUpdateMovNotaItem(cst, codigo) {
   const reducoes = obterReducaoOficial(classificacao);
   const aliquotasMapeadas = getAliquotasPorCombinacao(classificacao.CST, codigoOficial);
   const semAliquota = classificacaoSemAliquota(classificacao);
-  const aliquotasBase = aliquotasMapeadas || (semAliquota
-    ? { ALIQ_IBS_UF: '0', ALIQ_IBS_MUN: '0', ALIQ_CBS: '0' }
-    : ALIQUOTAS_TRANSICAO_2026);
+  const aliquotasBase = obterAliquotasParaPeriodo(classificacao, aliquotasMapeadas);
   const efetiva = (aliquota, reducao) => {
     const resultado = lerNumeroTributario(aliquota) * Math.max(0, 1 - lerNumeroTributario(reducao) / 100);
     return resultado.toFixed(3).replace(/\.?0+$/, '');
   };
-  // Conforme o exemplo informado para a classificação tributária 000001.
-  const zeraEfetivas = codigoOficial === '000001';
-  const ibsUfEfetiva = zeraEfetivas ? '0' : efetiva(aliquotasBase.ALIQ_IBS_UF, reducoes.REDUCAO_ALIQ_IBS_UF);
-  const ibsMunEfetiva = zeraEfetivas ? '0' : efetiva(aliquotasBase.ALIQ_IBS_MUN, reducoes.REDUCAO_ALIQ_IBS_MUN);
-  const cbsEfetiva = zeraEfetivas ? '0' : efetiva(aliquotasBase.ALIQ_CBS, reducoes.REDUCAO_ALIQ_CBS);
+  const ibsUfEfetiva = efetiva(aliquotasBase.ALIQ_IBS_UF, reducoes.REDUCAO_ALIQ_IBS_UF);
+  const ibsMunEfetiva = efetiva(aliquotasBase.ALIQ_IBS_MUN, reducoes.REDUCAO_ALIQ_IBS_MUN);
+  const cbsEfetiva = efetiva(aliquotasBase.ALIQ_CBS, reducoes.REDUCAO_ALIQ_CBS);
+  const dataInicial = usarRegraTransicao2027_2028() ? '01.01.2027' : '01.07.2026';
+  const dataFinal = usarRegraTransicao2027_2028() ? " AND DATAEMISSAO<='31.12.2028'" : '';
   const sql = `UPDATE MOV_NOTA_ITEM i\nSET\n` +
     `  i.RT_VLR_BASEIBS_UF_ITEM       = i.MI_VLR_TOTAL_ITEM,\n` +
     `  i.RT_ALIQ_IBS_UF_ITEM          = ${aliquotasBase.ALIQ_IBS_UF},\n` +
@@ -1618,7 +1658,7 @@ function gerarUpdateMovNotaItem(cst, codigo) {
     `  i.RT_VLR_CBS_ITEM              = ((${cbsEfetiva} / 100) * i.MI_VLR_TOTAL_ITEM)\n` +
     `WHERE\n` +
     `  COALESCE(NULLIF(i.RT_CODCST_CLASSTRIB_IBSCBS_ITEM, ''), '') = ${formatValue(codigoOficial)}\n` +
-    `  AND i.NOTAFISCAL IN (SELECT NOTAFISCAL FROM MOV_NOTA WHERE NFE_TRANSMITIDA='N' AND DATAEMISSAO>='01.07.2026');`;
+    `  AND i.NOTAFISCAL IN (SELECT NOTAFISCAL FROM MOV_NOTA WHERE NFE_TRANSMITIDA='N' AND DATAEMISSAO>='${dataInicial}'${dataFinal});`;
   const output = document.getElementById('classTribSqlOutput');
   output.textContent = sql;
   output.hidden = false;
@@ -1667,7 +1707,7 @@ async function copiarUpdateClassTributaria() {
 function abrirSimuladorTributario(cst, codigo) {
   const classificacao = obterClassificacaoOficial(cst, codigo);
   if (!classificacao) return;
-  const aliquotas = getAliquotasPorCombinacao(cst, codigo) || ALIQUOTAS_TRANSICAO_2026;
+  const aliquotas = obterAliquotasParaPeriodo(classificacao, getAliquotasPorCombinacao(cst, codigo));
   const campo = (rotulo, atributo, valor, somenteLeitura = false) => `
         <label class="tax-field">${rotulo}
           <input type="text" inputmode="decimal" ${atributo} value="${escapeHtml(String(valor ?? 0))}" ${somenteLeitura ? 'readonly' : ''}>
@@ -1693,6 +1733,11 @@ function abrirSimuladorTributario(cst, codigo) {
           <button type="button" class="btn-primary" id="generateClassTribByRatesSqlBtn" data-cst="${escapeHtml(cst)}" data-class-trib="${escapeHtml(codigo)}">⚡ Gerar UPDATE CARDAP por alíquotas</button>
           <button type="button" class="btn-secondary" id="copyClassTribSqlBtn" hidden>📋 Copiar SQL</button>
         </div>
+        <label class="tax-period-option">
+          <input type="checkbox" id="taxPeriod2027Toggle" data-cst="${escapeHtml(cst)}" data-class-trib="${escapeHtml(codigo)}">
+          <span><strong>Aplicar regra de transição 2027–2028</strong><small>IBS UF e Município: 0,05% cada para classificações tributadas, com reduções da classificação SEFAZ. CBS permanece conforme a alíquota configurada.</small></span>
+        </label>
+        <p class="tax-period-status" id="taxPeriodStatus" data-period="2026" aria-live="polite">Período ativo: 2026 · IBS UF 0,1% e IBS Município 0% (antes da redução SEFAZ).</p>
         <label class="tax-base-field">Valor da base de cálculo
           <input type="text" inputmode="decimal" data-tax="base" value="0">
         </label>
@@ -1706,7 +1751,7 @@ function abrirSimuladorTributario(cst, codigo) {
   document.getElementById('classTribSearchResults').hidden = true;
   document.getElementById('classTribCalculator').hidden = false;
   document.getElementById('backToClassTribSearchBtn').hidden = false;
-  atualizarSimuladorTributario();
+  atualizarPeriodoSimuladorTributario(document.getElementById('taxPeriod2027Toggle'));
 }
 
 function voltarConsultaClassTrib() {
@@ -1792,6 +1837,9 @@ classTribSearchResults.addEventListener('click', event => {
   if (resultado) abrirSimuladorTributario(resultado.dataset.cst, resultado.dataset.classTrib);
 });
 document.getElementById('classTribCalculator').addEventListener('input', atualizarSimuladorTributario);
+document.getElementById('classTribCalculator').addEventListener('change', event => {
+  if (event.target.id === 'taxPeriod2027Toggle') atualizarPeriodoSimuladorTributario(event.target);
+});
 document.getElementById('classTribCalculator').addEventListener('click', event => {
   const generateButton = event.target.closest('#generateClassTribSqlBtn');
   if (generateButton) {
@@ -1960,4 +2008,4 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-console.log('✅ v1.13 - Interface inicializada com serviços fiscais e de SQL separados');
+console.log('✅ v1.14 - Interface inicializada com serviços fiscais e de SQL separados');
