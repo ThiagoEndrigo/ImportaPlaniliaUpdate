@@ -1,4 +1,4 @@
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 
 // Auto version check & Cache Busting
 (function checkAppVersion() {
@@ -14,7 +14,7 @@ const APP_VERSION = '1.15';
 })();
 
 // ============================================
-// Controlador da interface do Gerador de UPDATE SQL - v1.15
+// Controlador da interface do Gerador de UPDATE SQL - v1.16
 // ============================================
 
 let excelData = [];
@@ -1745,7 +1745,7 @@ function abrirSimuladorTributario(cst, codigo) {
           <span><strong>Aplicar regra de transição 2027–2028</strong><small>IBS UF e Município: 0,05% cada para classificações tributadas, com reduções da classificação SEFAZ. CBS informada abaixo, antes da redução SEFAZ.</small></span>
         </label>
         <label class="tax-transition-cbs-field" hidden>Alíquota CBS 2027–2028 (%)
-          <input type="text" inputmode="decimal" id="taxTransitionCbsRate" value="10.4" aria-label="Alíquota nominal da CBS para 2027–2028">
+          <input type="text" inputmode="decimal" id="taxTransitionCbsRate" value="10.5" aria-label="Alíquota nominal da CBS para 2027–2028">
         </label>
         <p class="tax-period-status" id="taxPeriodStatus" data-period="2026" aria-live="polite">Período ativo: 2026 · IBS UF 0,1% e IBS Município 0% (antes da redução SEFAZ).</p>
         <label class="tax-base-field">Valor da base de cálculo
@@ -2025,4 +2025,4 @@ window.addEventListener('DOMContentLoaded', () => {
   }
 });
 
-console.log('✅ v1.15 - Interface inicializada com serviços fiscais e de SQL separados');
+console.log('✅ v1.16 - Interface inicializada com serviços fiscais e de SQL separados');
