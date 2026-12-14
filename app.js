@@ -1561,6 +1561,8 @@ function atualizarPeriodoSimuladorTributario(checkbox) {
     const chave = { uf: 'ALIQ_IBS_UF', mun: 'ALIQ_IBS_MUN', cbs: 'ALIQ_CBS' }[tipo];
     if (campo) campo.value = aliquotas[chave] ?? '0';
   });
+  const campoCbsTransicao = document.getElementById('taxTransitionCbsRate');
+  if (campoCbsTransicao) campoCbsTransicao.closest('.tax-transition-cbs-field').hidden = !checkbox.checked;
   const status = document.getElementById('taxPeriodStatus');
   const semAliquota = classificacaoSemAliquota(classificacao);
   status.dataset.period = checkbox.checked ? '2027' : '2026';
@@ -1742,8 +1744,8 @@ function abrirSimuladorTributario(cst, codigo) {
           <input type="checkbox" id="taxPeriod2027Toggle" data-cst="${escapeHtml(cst)}" data-class-trib="${escapeHtml(codigo)}">
           <span><strong>Aplicar regra de transição 2027–2028</strong><small>IBS UF e Município: 0,05% cada para classificações tributadas, com reduções da classificação SEFAZ. CBS informada abaixo, antes da redução SEFAZ.</small></span>
         </label>
-        <label class="tax-base-field">Alíquota nominal da CBS para 2027–2028 (%)
-          <input type="text" inputmode="decimal" id="taxTransitionCbsRate" value="${escapeHtml(aliquotas.ALIQ_CBS ?? '0')}">
+        <label class="tax-transition-cbs-field" hidden>Alíquota CBS 2027–2028 (%)
+          <input type="text" inputmode="decimal" id="taxTransitionCbsRate" value="10.4" aria-label="Alíquota nominal da CBS para 2027–2028">
         </label>
         <p class="tax-period-status" id="taxPeriodStatus" data-period="2026" aria-live="polite">Período ativo: 2026 · IBS UF 0,1% e IBS Município 0% (antes da redução SEFAZ).</p>
         <label class="tax-base-field">Valor da base de cálculo
